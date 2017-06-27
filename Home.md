@@ -45,7 +45,7 @@ The algorithm is as follows:
 
 #### Outstanding questions
 
-1. How do we check if a given folder in S3 has been loaded into S3 yet - some kind of manifest? In DynamoDB or in Snowflake (ideal if it's in Snowflake and can be written as part of the load transaction)
+1. How do we check if a given folder in S3 has been loaded into S3 yet - some kind of manifest in DynamoDB or in Snowflake (ideal if it's in Snowflake and can be written as part of the load transaction)? Maybe some Kinesis stream of commands for the Loader to consume?
 2. How do we make sure that a new transformed folder in S3 is finalized (both in terms of eventual consistency and checking that the Snowplow Snowflake Transformer is not still running)
 3. How should we check for new JSON properties in the transformed files which are not yet present in the Snowflake database table - perhaps the Snowplow Snowflake Transformer writes out an inventory of all the JSON properties it found, and the Snowplow Snowflake Loader cross-checks this against the existing properties that are found in the Snowflake enriched events table
 
