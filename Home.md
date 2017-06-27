@@ -22,6 +22,6 @@ The Transformer:
 * Writes those enriched event JSONs back to S3 as newline-delimited gzipped files
 * Keeps track of which folders it has processed using the Snowplow Scala Analytics SDK's DynamoDB manifest functionality
 
-###e Snowplow Snowflake Loader
+### Snowplow Snowflake Loader
 
 This is a Scala app. Description to come. 
