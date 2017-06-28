@@ -51,4 +51,14 @@ The algorithm is as follows:
 
 ### Other resources
 
-We will need to do an initial port of the Snowplow enriched event TSV to Snowflake, similar to the representation of atomic.events in Redshift. 
+We will need to do an initial port of the Snowplow enriched event to Snowflake, similar to the representation of atomic.events in Redshift. 
+
+### Implementation plan
+
+It is important that this implementation plan is followed to the letter. No work should be started on a later phase until the previous phase has passed QA.
+
+1. Port the Snowplow enriched event to Snowflake, excluding any custom events/contexts. Deliverable: SQL file for deploying Snowplow enriched events table (minus any custom events/contexts)
+2. Write the Snowplow Snowflake Transformer, minus the manifest capability, and providing a command-line argument to specify which folder to transform. Deliverable: Spark job which can read a single folder and write out transformed Snowplow JSONs.
+3. Write the Snowplow Snowflake Loader, minus the handling of custom events/contexts and minus any smart detection of what to load. Deliverable: Scala app which can load Snowplow enriched events (minus any custom events/contexts) into Snowflake
+4. Extend the Snowplow Snowflake Loader to handle custom events/contexts
+5. Extend the Snowplow Snowflake Transformer to include manifests etc
