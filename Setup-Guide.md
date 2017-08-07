@@ -9,6 +9,10 @@ Snowflake Loader consists of two independent applications:
 
 Both applications communicate through DynamoDB table", "called processing manifest and maintaining pipeline state.
 
+### Caution
+
+While Snowflake loader is not publicly available - assets called "strawberry-loader" and "strawberry-transformer" instead of "snowplow-snowflake-loader" and "snowplow-snowflake-transformer" respectively.
+
 ### Configuration
 
 During setup we'll refer to following configuration properties.
@@ -30,7 +34,7 @@ Transformer accepts some of above options (except all Snowflake-specific) and `$
 
 ### Setup
 
-Snowflake Loader provides quick setup option that automatically creates following entities:
+Snowflake Loader provides quick setup action that automatically creates following entities:
 
 * `atomic` database schema
 * `atomic.events` table to store enriched events
@@ -41,11 +45,14 @@ Snowflake Loader provides quick setup option that automatically creates followin
 All above safely can have default settings. Warehouse can be scaled up manually.
 
 Two things you need to create manually are Snowflake database and DynamoDB table. After database is created, you can run autosetup.
-To do this you need to provide `--setup` flag to Snowflake Loader:
+
+To do this you need to use `setup` CLI action for Snowflake Loader:
 
 ```
-java -jar loader/target/scala-2.11/snowplow-snowflake-loader-0.1.0-rc1.jar \
-    --setup \
+$ aws s3 cp s3://snowplow-hosted-assets/4-storage/strawberry-loader/strawberry-loader-0.1.0-rc2.jar .
+
+$ java -jar strawberry-loader-0.1.0-rc2.jar \
+    setup \
 
     --aws-access-key-id $AWS_KEY_ID \
     --aws-secret-access-key $AWS_SECRET_KEY \
@@ -54,11 +61,11 @@ java -jar loader/target/scala-2.11/snowplow-snowflake-loader-0.1.0-rc1.jar \
     --stage-name $STAGE_NAME \
     --stage-url $TRANSFORMER_OUTPUT \
 
-    --snowflake-user $SNOWFLAKE_USER \
-    --snowflake-password $SNOWFLAKE_PASSWORD \
-    --snowflake-account $SNOWFLAKE_ACCOUNT \
-    --snowflake-warehouse $SNOWFLAKE_WAREHOUSE \
-    --snowflake-db $SNOWFLAKE_DB
+    --user $SNOWFLAKE_USER \
+    --password $SNOWFLAKE_PASSWORD \
+    --account $SNOWFLAKE_ACCOUNT \
+    --warehouse $SNOWFLAKE_WAREHOUSE \
+    --db $SNOWFLAKE_DB
 ```
 
 #### DynamoDB
@@ -68,7 +75,7 @@ We refer to table name as `$DYNAMODB_MANIFEST`.
 
 #### Snowflake
 
-Snowplow data in Snowflake is stored in single fat table called `atomic.events`. This cannot be changed (TODO: schema must be configurable).
+Snowplow data in Snowflake is stored in single fat table called `atomic.events`. Schema can be optionally configured via `--schema` option.
 
 Initial `atomic.events` DDL for Snowflake can be found in [atomic-def.sql][atomic-def]. 
 
@@ -82,72 +89,72 @@ Everything else is optional. Edit and save below as `cluster.json`:
 
 ```json
 {
-"schema": "iglu:com.snowplowanalytics.dataflowrunner/ClusterConfig/avro/1-1-0",
-"data": {
- "name": "dataflow-runner - snowflake transformer",
- "logUri": "s3://snowplow-snowflake-test/logs/",
- "region": "us-east-1",
- "credentials": {
-"accessKeyId": "env",
-"secretAccessKey": "env"
- },
- "roles": {
-"jobflow": "EMR_EC2_DefaultRole",
-"service": "EMR_DefaultRole"
- },
- "ec2": {
-"amiVersion": "5.5.0",
-"keyName": "key-name",
-"location": {
-"vpc": {
- "subnetId": null
-}
-},
-"instances": {
-"master": {
- "type": "m2.xlarge"
-},
-"core": {
- "type": "m2.xlarge",
- "count": 1
-},
-"task": {
- "type": "m1.medium",
- "count": 0,
- "bid": "0.015"
-}
-}
- },
- "tags": [ ],
- "bootstrapActionConfigs": [ ],
- "configurations": [
-{
-"classification": "core-site",
-"properties": {
- "Io.file.buffer.size": "65536"
-}
-},
-{
-"classification": "mapred-site",
-"properties": {
- "Mapreduce.user.classpath.first": "true"
-}
-},
-{
-"classification": "yarn-site",
-"properties": {
- "yarn.resourcemanager.am.max-attempts": "1"
-}
-},
-{
-"classification": "spark",
-"properties": {
- "maximizeResourceAllocation": "true"
-}
-}
- ],
- "applications": [ "Hadoop", "Spark" ]
-}
+   "schema":"iglu:com.snowplowanalytics.dataflowrunner/ClusterConfig/avro/1-1-0",
+   "data":{
+      "name":"dataflow-runner - snowflake transformer",
+      "logUri":"s3://snowplow-snowflake-test/logs/",
+      "region":"us-east-1",
+      "credentials":{
+         "accessKeyId":"env",
+         "secretAccessKey":"env"
+      },
+      "roles":{
+         "jobflow":"EMR_EC2_DefaultRole",
+         "service":"EMR_DefaultRole"
+      },
+      "ec2":{
+         "amiVersion":"5.5.0",
+         "keyName":"key-name",
+         "location":{
+            "vpc":{
+               "subnetId":null
+            }
+         },
+         "instances":{
+            "master":{
+               "type":"m2.xlarge"
+            },
+            "core":{
+               "type":"m2.xlarge",
+               "count":1
+            },
+            "task":{
+               "type":"m1.medium",
+               "count":0,
+               "bid":"0.015"
+            }
+         }
+      },
+      "tags":[ ],
+      "bootstrapActionConfigs":[ ],
+      "configurations":[
+         {
+            "classification":"core-site",
+            "properties":{
+               "Io.file.buffer.size":"65536"
+            }
+         },
+         {
+            "classification":"mapred-site",
+            "properties":{
+               "Mapreduce.user.classpath.first":"true"
+            }
+         },
+         {
+            "classification":"yarn-site",
+            "properties":{
+               "yarn.resourcemanager.am.max-attempts":"1"
+            }
+         },
+         {
+            "classification":"spark",
+            "properties":{
+               "maximizeResourceAllocation":"true"
+            }
+         }
+      ],
+      "applications":[ "Hadoop", "Spark" ]
+   }
 }
 ```
 
@@ -155,73 +162,72 @@ Edit and save below as `playbook.json`:
 
 ```json
 {
-"schema": "iglu:com.snowplowanalytics.dataflowrunner/PlaybookConfig/avro/1-0-1",
-"data": {
-"region": "us-east-1",
-"credentials": {
-"accessKeyId": "env",
-"secretAccessKey": "env"
-},
-"steps": [
-{
-"type": "CUSTOM_JAR",
-"name": "Snowflake Transformer",
-"actionOnFailure": "CANCEL_AND_WAIT",
-"jar": "command-runner.jar",
-"arguments": [
-"spark-submit",
-"--deploy-mode",
-"cluster",
-"--class",
-"com.snowplowanalytics.snowflake.transformer.Main",
+   "schema":"iglu:com.snowplowanalytics.dataflowrunner/PlaybookConfig/avro/1-0-1",
+   "data":{
+      "region":"us-east-1",
+      "credentials":{
+         "accessKeyId":"env",
+         "secretAccessKey":"env"
+      },
+      "steps":[
+         {
+            "type":"CUSTOM_JAR",
+            "name":"Snowflake Transformer",
+            "actionOnFailure":"CANCEL_AND_WAIT",
+            "jar":"command-runner.jar",
+            "arguments":[
+               "spark-submit",
+               "--deploy-mode",
+               "cluster",
+               "--class",
+               "com.snowplowanalytics.snowflake.transformer.Main",
 
-"s3://snowplow-hosted-assets/4-storage/snowplow-snowflake-transformer/snowplow-snowflake-transformer-0.1.0-rc1.jar",
+               "s3://snowplow-hosted-assets/4-storage/strawberry-transformer/strawberry-transformer-0.1.0-rc2.jar",
 
-"--input",
-"{{.transformerInput}}",
+               "--input",
+               "{{.transformerInput}}",
+               "--output",
+               "{{.transformerOutput}}",
+               "--aws-access-key-id",
+               "{{.awsAccessKeyId}}",
+               "--aws-secret-access-key",
+               "{{.awsSecretAccessKey}}",
+               "--manifest-table",
+               "{{.snowflakeManifest}}"
+            ]
+         }
+      ],
+      "tags":[
 
-"--output",
-"{{.transformerOutput}}",
-
-"--aws-access-key-id",
-"{{.awsAccessKeyId}}",
-
-"--aws-secret-access-key",
-"{{.awsSecretAccessKey}}",
-
-"--manifest-table",
-"{{.snowflakeManifest}}"
-]
-}
-],
-"tags": [ ]
-}
+      ]
+   }
 }
 ```
 
 To run above configuration you can use following command:
 
 ```
-dataflow-runner run-transient --emr-config cluster.json --emr-playbook playbook.json --vars transformerInput,$TRANSFORMER_INPUT,transformerOutput,$TRANSFORMER_OUTPUT,awsAccessKeyId,$AWS_KEY_ID,awsSecretAccessKey,$AWS_SECRET_KEY,snowflakeManifest,$DYNAMODB_MANIFEST
+$ dataflow-runner run-transient --emr-config cluster.json --emr-playbook playbook.json --vars transformerInput,$TRANSFORMER_INPUT,transformerOutput,$TRANSFORMER_OUTPUT,awsAccessKeyId,$AWS_KEY_ID,awsSecretAccessKey,$AWS_SECRET_KEY,snowflakeManifest,$DYNAMODB_MANIFEST
 ```
 
 This will start Transformer on EMR cluster, which will process enriched data and populate DynamoDB manifest.
 
-Next step is to run loader, which will actually load all data:
+Next step is to run loader, which will load all pre-processed data:
 
 ```
-java -jar loader/target/scala-2.11/snowplow-snowflake-loader-0.1.0-rc1.jar \
+$ java -jar strawberry-loader-0.1.0-rc2.jar \
+    load \
     --aws-access-key-id $AWS_KEY_ID \
     --aws-secret-access-key $AWS_SECRET_KEY \
     --manifest-table $DYNAMODB_MANIFEST \
 
     --stage-name $STAGE_NAME \
 
-    --snowflake-user $SNOWFLAKE_USER \
-    --snowflake-password $SNOWFLAKE_PASSWORD \
-    --snowflake-account $SNOWFLAKE_ACCOUNT \
-    --snowflake-warehouse $SNOWFLAKE_WAREHOUSE \
-    --snowflake-db $SNOWFLAKE_DB
+    --user $SNOWFLAKE_USER \
+    --password $SNOWFLAKE_PASSWORD \
+    --account $SNOWFLAKE_ACCOUNT \
+    --warehouse $SNOWFLAKE_WAREHOUSE \
+    --db $SNOWFLAKE_DB
 ```
 
 
