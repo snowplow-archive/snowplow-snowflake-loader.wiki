@@ -17,7 +17,7 @@ While Snowflake loader is not publicly available - assets called "strawberry-loa
 
 During setup we'll refer to following configuration properties.
 
-* `$AWS_KEY_ID` - AWS Access Key. Used to access DynamoDB and S3
+* `$AWS_ACCESS_KEY_ID` - AWS Access Key. Used to access DynamoDB and S3
 * `$AWS_SECRET_KEY` - AWS Secret Key. Used to access DynamoDB and S3
 * `$DYNAMODB_MANIFEST` - AWS DynamoDB table name with processing manifest. Needs to be created manually
 
@@ -54,7 +54,7 @@ $ aws s3 cp s3://snowplow-hosted-assets/4-storage/strawberry-loader/strawberry-l
 $ java -jar strawberry-loader-0.1.0-rc2.jar \
     setup \
 
-    --aws-access-key-id $AWS_KEY_ID \
+    --aws-access-key-id $AWS_ACCESS_KEY_ID \
     --aws-secret-access-key $AWS_SECRET_KEY \
     --manifest-table $DYNAMODB_MANIFEST \
 
@@ -197,9 +197,7 @@ Edit and save below as `playbook.json`:
             ]
          }
       ],
-      "tags":[
-
-      ]
+      "tags":[ ]
    }
 }
 ```
@@ -207,7 +205,7 @@ Edit and save below as `playbook.json`:
 To run above configuration you can use following command:
 
 ```
-$ dataflow-runner run-transient --emr-config cluster.json --emr-playbook playbook.json --vars transformerInput,$TRANSFORMER_INPUT,transformerOutput,$TRANSFORMER_OUTPUT,awsAccessKeyId,$AWS_KEY_ID,awsSecretAccessKey,$AWS_SECRET_KEY,snowflakeManifest,$DYNAMODB_MANIFEST
+$ dataflow-runner run-transient --emr-config cluster.json --emr-playbook playbook.json --vars transformerInput,$TRANSFORMER_INPUT,transformerOutput,$TRANSFORMER_OUTPUT,awsAccessKeyId,$AWS_ACCESS_KEY_ID,awsSecretAccessKey,$AWS_SECRET_KEY,snowflakeManifest,$DYNAMODB_MANIFEST
 ```
 
 This will start Transformer on EMR cluster, which will process enriched data and populate DynamoDB manifest.
@@ -217,7 +215,7 @@ Next step is to run loader, which will load all pre-processed data:
 ```
 $ java -jar strawberry-loader-0.1.0-rc2.jar \
     load \
-    --aws-access-key-id $AWS_KEY_ID \
+    --aws-access-key-id $AWS_ACCESS_KEY_ID \
     --aws-secret-access-key $AWS_SECRET_KEY \
     --manifest-table $DYNAMODB_MANIFEST \
 
