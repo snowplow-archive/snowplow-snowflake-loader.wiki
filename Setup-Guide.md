@@ -19,6 +19,7 @@ During setup we'll refer to following configuration properties.
 
 * `$AWS_ACCESS_KEY_ID` - AWS Access Key. Used to access DynamoDB and S3
 * `$AWS_SECRET_KEY` - AWS Secret Key. Used to access DynamoDB and S3
+* `$AWS_REGION` - AWS Region used by Transformer to access input and output buckets. Loader can determine region by its own
 * `$DYNAMODB_MANIFEST` - AWS DynamoDB table name with processing manifest. Needs to be created manually
 
 * `$STAGE_NAME` - Arbitrary name for Snowflake Stage. Stage created automatically during setup step (e.g. `snowplow_stage`)
@@ -49,9 +50,9 @@ Two things you need to create manually are Snowflake database and DynamoDB table
 To do this you need to use `setup` CLI action for Snowflake Loader:
 
 ```
-$ aws s3 cp s3://snowplow-hosted-assets/4-storage/strawberry-loader/strawberry-loader-0.1.0-rc2.jar .
+$ aws s3 cp s3://snowplow-hosted-assets/4-storage/strawberry-loader/strawberry-loader-0.1.0-rc4.jar .
 
-$ java -jar strawberry-loader-0.1.0-rc2.jar \
+$ java -jar strawberry-loader-0.1.0-rc4.jar \
     setup \
 
     --aws-access-key-id $AWS_ACCESS_KEY_ID \
@@ -164,7 +165,7 @@ Edit and save below as `playbook.json`:
 {
    "schema":"iglu:com.snowplowanalytics.dataflowrunner/PlaybookConfig/avro/1-0-1",
    "data":{
-      "region":"us-east-1",
+      "region":"{{.awsRegion}}",
       "credentials":{
          "accessKeyId":"env",
          "secretAccessKey":"env"
@@ -182,7 +183,7 @@ Edit and save below as `playbook.json`:
                "--class",
                "com.snowplowanalytics.snowflake.transformer.Main",
 
-               "s3://snowplow-hosted-assets/4-storage/strawberry-transformer/strawberry-transformer-0.1.0-rc2.jar",
+               "s3://snowplow-hosted-assets/4-storage/strawberry-transformer/strawberry-transformer-0.1.0-rc4.jar",
 
                "--input",
                "{{.transformerInput}}",
@@ -190,6 +191,8 @@ Edit and save below as `playbook.json`:
                "{{.transformerOutput}}",
                "--aws-access-key-id",
                "{{.awsAccessKeyId}}",
+               "--aws-region",
+               "{{.awsRegion}}",
                "--aws-secret-access-key",
                "{{.awsSecretAccessKey}}",
                "--manifest-table",
@@ -205,7 +208,7 @@ Edit and save below as `playbook.json`:
 To run above configuration you can use following command:
 
 ```
-$ dataflow-runner run-transient --emr-config cluster.json --emr-playbook playbook.json --vars transformerInput,$TRANSFORMER_INPUT,transformerOutput,$TRANSFORMER_OUTPUT,awsAccessKeyId,$AWS_ACCESS_KEY_ID,awsSecretAccessKey,$AWS_SECRET_KEY,snowflakeManifest,$DYNAMODB_MANIFEST
+$ dataflow-runner run-transient --emr-config cluster.json --emr-playbook playbook.json --vars transformerInput,$TRANSFORMER_INPUT,transformerOutput,$TRANSFORMER_OUTPUT,awsAccessKeyId,$AWS_ACCESS_KEY_ID,awsSecretAccessKey,$AWS_SECRET_KEY,snowflakeManifest,$DYNAMODB_MANIFEST,awsRegion,$AWS_REGION
 ```
 
 This will start Transformer on EMR cluster, which will process enriched data and populate DynamoDB manifest.
@@ -213,7 +216,7 @@ This will start Transformer on EMR cluster, which will process enriched data and
 Next step is to run loader, which will load all pre-processed data:
 
 ```
-$ java -jar strawberry-loader-0.1.0-rc2.jar \
+$ java -jar strawberry-loader-0.1.0-rc4.jar \
     load \
     --aws-access-key-id $AWS_ACCESS_KEY_ID \
     --aws-secret-access-key $AWS_SECRET_KEY \
