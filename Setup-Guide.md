@@ -54,14 +54,11 @@ $ aws s3 cp s3://snowplow-hosted-assets/4-storage/strawberry-loader/strawberry-l
 
 $ java -jar strawberry-loader-0.1.0-rc4.jar \
     setup \
-
     --aws-access-key-id $AWS_ACCESS_KEY_ID \
     --aws-secret-access-key $AWS_SECRET_KEY \
     --manifest-table $DYNAMODB_MANIFEST \
-
     --stage-name $STAGE_NAME \
     --stage-url $TRANSFORMER_OUTPUT \
-
     --user $SNOWFLAKE_USER \
     --password $SNOWFLAKE_PASSWORD \
     --account $SNOWFLAKE_ACCOUNT \
