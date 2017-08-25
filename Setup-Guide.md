@@ -50,9 +50,9 @@ Two things you need to create manually are Snowflake database and DynamoDB table
 To do this you need to use `setup` CLI action for Snowflake Loader:
 
 ```
-$ aws s3 cp s3://snowplow-hosted-assets/4-storage/strawberry-loader/strawberry-loader-0.1.0-rc4.jar .
+$ aws s3 cp s3://snowplow-hosted-assets/4-storage/strawberry-loader/strawberry-loader-0.1.0-rc5.jar .
 
-$ java -jar strawberry-loader-0.1.0-rc4.jar \
+$ java -jar strawberry-loader-0.1.0-rc5.jar \
     setup \
     --aws-access-key-id "$AWS_ACCESS_KEY_ID" \
     --aws-secret-access-key "$AWS_SECRET_KEY" \
@@ -180,7 +180,7 @@ Edit and save below as `playbook.json`:
                "--class",
                "com.snowplowanalytics.snowflake.transformer.Main",
 
-               "s3://snowplow-hosted-assets/4-storage/strawberry-transformer/strawberry-transformer-0.1.0-rc4.jar",
+               "s3://snowplow-hosted-assets/4-storage/strawberry-transformer/strawberry-transformer-0.1.0-rc5.jar",
 
                "--input",
                "{{.transformerInput}}",
@@ -213,14 +213,12 @@ This will start Transformer on EMR cluster, which will process enriched data and
 Next step is to run loader, which will load all pre-processed data:
 
 ```
-$ java -jar strawberry-loader-0.1.0-rc4.jar \
+$ java -jar strawberry-loader-0.1.0-rc5.jar \
     load \
     --aws-access-key-id $AWS_ACCESS_KEY_ID \
     --aws-secret-access-key $AWS_SECRET_KEY \
     --manifest-table $DYNAMODB_MANIFEST \
-
     --stage-name $STAGE_NAME \
-
     --user $SNOWFLAKE_USER \
     --password $SNOWFLAKE_PASSWORD \
     --account $SNOWFLAKE_ACCOUNT \
@@ -228,6 +226,28 @@ $ java -jar strawberry-loader-0.1.0-rc4.jar \
     --db $SNOWFLAKE_DB
 ```
 
+### Back-populating run manifest
+
+In order to pre-populate manifest with run ids that have to be never loaded you can use `backfill.py` script.
+
+Script requires to have Python 3, Snowplow Python Analytics SDK 0.2.3+ and boto3:
+
+```
+$ pip install boto3 snowplow_analytics_sdk
+$ wget https://raw.githubusercontent.com/snowplow-product/snowplow-snowflake-loader/release/0.1.0/backfill.py   # Won't actually be downloaded as repository is private
+```
+
+Script accepts 6 required arguments. Notice `startdate`, this is the date since which (inclusive) transformer should process run ids:
+
+```
+$ ./backfill.py \
+    --startdate 2017-08-22-01-01-01 \
+    --region $AWS_REGION \
+    --manifest-table-name $DYNAMODB_MANIFEST \
+    --enriched-archive $TRANSFORMER_INPUT \
+    --aws-access-key-id=$AWS_ACCESS_KEY_ID \
+    --aws-secret-access-key=$AWS_SECRET_KEY
+```
 
 [warehouses]: https://docs.snowflake.net/manuals/user-guide/warehouses.html
 [stages]: https://docs.snowflake.net/manuals/user-guide/data-load-create-stage.html#external-locations
