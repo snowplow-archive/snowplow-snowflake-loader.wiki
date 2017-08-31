@@ -50,20 +50,20 @@ Two things you need to create manually are Snowflake database and DynamoDB table
 To do this you need to use `setup` CLI action for Snowflake Loader:
 
 ```
-$ aws s3 cp s3://snowplow-hosted-assets/4-storage/strawberry-loader/strawberry-loader-0.1.0-rc7.jar .
+$ aws s3 cp s3://snowplow-hosted-assets/4-storage/strawberry-loader/strawberry-loader-0.1.0.jar .
 
-$ java -jar strawberry-loader-0.1.0-rc7.jar \
+$ java -jar strawberry-loader-0.1.0.jar \
     setup \
-    --aws-access-key-id "$AWS_ACCESS_KEY_ID" \
-    --aws-secret-access-key "$AWS_SECRET_KEY" \
-    --manifest-table "$DYNAMODB_MANIFEST" \
-    --stage-name "$STAGE_NAME" \
-    --stage-url "$TRANSFORMER_OUTPUT" \
-    --user "$SNOWFLAKE_USER" \
-    --password "$SNOWFLAKE_PASSWORD" \
-    --account "$SNOWFLAKE_ACCOUNT" \
-    --warehouse "$SNOWFLAKE_WAREHOUSE" \
-    --db "$SNOWFLAKE_DB"
+    --aws-access-key-id "${aws_access_key_id}" \
+    --aws-secret-access-key "${aws_secret_access_key}" \
+    --manifest-table "${manifest_table}" \
+    --stage-name "${stage_name}" \
+    --stage-url "${stage_url}" \
+    --user "${user}" \
+    --password "${password}" \
+    --account "${account}" \
+    --warehouse "${warehouse}" \
+    --db "${db}"
 ```
 
 #### DynamoDB
