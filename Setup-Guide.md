@@ -251,6 +251,12 @@ $ ./backfill.py \
     --aws-secret-access-key=$AWS_SECRET_KEY
 ```
 
+## Upgrading from 0.1.0
+
+* To update Snowflake infrastructure another `setup` must be launched - it'll create a new file format `snowplow_enriched_json`
+* `setup` subcommand now accepts required `--aws-region` option
+
+
 [warehouses]: https://docs.snowflake.net/manuals/user-guide/warehouses.html
 [stages]: https://docs.snowflake.net/manuals/user-guide/data-load-create-stage.html#external-locations
 [file-formats]: https://docs.snowflake.net/manuals/user-guide/data-load-create-file-format.html
