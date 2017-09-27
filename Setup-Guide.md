@@ -181,7 +181,7 @@ Edit and save below as `playbook.json`:
                "--class",
                "com.snowplowanalytics.snowflake.transformer.Main",
 
-               "s3://snowplow-hosted-assets/4-storage/strawberry-transformer/strawberry-transformer-0.1.0-rc7.jar",
+               "s3://snowplow-hosted-assets/4-storage/strawberry-transformer/strawberry-transformer-0.2.0-rc2.jar",
 
                "--input",
                "{{.transformerInput}}",
@@ -236,7 +236,7 @@ Script requires to have Python 3, Snowplow Python Analytics SDK 0.2.3+ and boto3
 
 ```
 $ pip install boto3 snowplow_analytics_sdk
-$ wget https://raw.githubusercontent.com/snowplow-product/snowplow-snowflake-loader/release/0.1.0/backfill.py   # Won't actually be downloaded as repository is private
+$ wget https://raw.githubusercontent.com/snowplow-product/snowplow-snowflake-loader/release/0.2.0/backfill.py   # Won't actually be downloaded as repository is private
 ```
 
 Script accepts 6 required arguments. Notice `startdate`, this is the date since which (inclusive) transformer should process run ids:
