@@ -19,12 +19,13 @@ During setup we'll refer to following configuration properties.
 
 * `$AWS_ACCESS_KEY_ID` - AWS Access Key. Used to access DynamoDB and S3
 * `$AWS_SECRET_KEY` - AWS Secret Key. Used to access DynamoDB and S3
-* `$AWS_REGION` - AWS Region used by Transformer to access S3, DynamoDB and Snowflake endpoint
+* `$AWS_REGION` - AWS Region used by Transformer to access S3, DynamoDB
 * `$DYNAMODB_MANIFEST` - AWS DynamoDB table name with processing manifest. Needs to be created manually
 
 * `$STAGE_NAME` - Arbitrary name for Snowflake Stage. Stage created automatically during setup step (e.g. `snowplow_stage`)
 * `$TRANSFORMER_OUTPUT` - URL for Snowflake step. This is usually S3 output dir of Snowflake Transformer (e.g. `s3://com-acme-snowplow/snowflake`)
 
+* `$SNOWFLAKE_REGION` - AWS Region used by Snowflake to access its endpoint. Recommended to use same as `$AWS_REGION`
 * `$SNOWFLAKE_USER` - Snowflake username. Must be obtained from Snowflake
 * `$SNOWFLAKE_PASSWORD` - Snowflake password. Must be obtained from Snowflake
 * `$SNOWFLAKE_ACCOUNT` - Snowflake account name. Must be obtained from Snowflake
@@ -50,14 +51,15 @@ Two things you need to create manually are Snowflake database and DynamoDB table
 To do this you need to use `setup` CLI action for Snowflake Loader:
 
 ```
-$ aws s3 cp s3://snowplow-hosted-assets/4-storage/strawberry-loader/strawberry-loader-0.2.0-rc2.jar .
+$ aws s3 cp s3://snowplow-hosted-assets/4-storage/strawberry-loader/strawberry-loader-0.2.0-rc3.jar .
 
-$ java -jar strawberry-loader-0.2.0-rc2.jar \
+$ java -jar strawberry-loader-0.2.0-rc3.jar \
     setup \
     --aws-access-key-id "${aws_access_key_id}" \
     --aws-secret-access-key "${aws_secret_access_key}" \
     --aws-region ${aws_region} \
     --manifest-table "${manifest_table}" \
+    --snowflake-region ${snowflake_region} \
     --stage-name "${stage_name}" \
     --stage-url "${stage_url}" \
     --user "${user}" \
@@ -181,7 +183,7 @@ Edit and save below as `playbook.json`:
                "--class",
                "com.snowplowanalytics.snowflake.transformer.Main",
 
-               "s3://snowplow-hosted-assets/4-storage/strawberry-transformer/strawberry-transformer-0.2.0-rc2.jar",
+               "s3://snowplow-hosted-assets/4-storage/strawberry-transformer/strawberry-transformer-0.2.0-rc3.jar",
 
                "--input",
                "{{.transformerInput}}",
@@ -214,7 +216,7 @@ This will start Transformer on EMR cluster, which will process enriched data and
 Next step is to run loader, which will load all pre-processed data:
 
 ```
-$ java -jar strawberry-loader-0.2.0-rc2.jar \
+$ java -jar strawberry-loader-0.2.0-rc3.jar \
     load \
     --aws-access-key-id $AWS_ACCESS_KEY_ID \
     --aws-secret-access-key $AWS_SECRET_KEY \
@@ -254,7 +256,7 @@ $ ./backfill.py \
 ## Upgrading from 0.1.0
 
 * To update Snowflake infrastructure another `setup` must be launched - it'll create a new file format `snowplow_enriched_json`
-* `setup` subcommand now accepts required `--aws-region` option
+* Both `setup` and `load` subcommands now accept required `--snowflake-region` option
 
 
 [warehouses]: https://docs.snowflake.net/manuals/user-guide/warehouses.html
