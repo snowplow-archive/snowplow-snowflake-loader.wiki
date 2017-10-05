@@ -51,9 +51,9 @@ Two things you need to create manually are Snowflake database and DynamoDB table
 To do this you need to use `setup` CLI action for Snowflake Loader:
 
 ```
-$ aws s3 cp s3://snowplow-hosted-assets/4-storage/strawberry-loader/strawberry-loader-0.2.0-rc3.jar .
+$ aws s3 cp s3://snowplow-hosted-assets/4-storage/strawberry-loader/strawberry-loader-0.2.0.jar .
 
-$ java -jar strawberry-loader-0.2.0-rc3.jar \
+$ java -jar strawberry-loader-0.2.0.jar \
     setup \
     --aws-access-key-id "${aws_access_key_id}" \
     --aws-secret-access-key "${aws_secret_access_key}" \
@@ -183,7 +183,7 @@ Edit and save below as `playbook.json`:
                "--class",
                "com.snowplowanalytics.snowflake.transformer.Main",
 
-               "s3://snowplow-hosted-assets/4-storage/strawberry-transformer/strawberry-transformer-0.2.0-rc3.jar",
+               "s3://snowplow-hosted-assets/4-storage/strawberry-transformer/strawberry-transformer-0.2.0.jar",
 
                "--input",
                "{{.transformerInput}}",
@@ -216,7 +216,7 @@ This will start Transformer on EMR cluster, which will process enriched data and
 Next step is to run loader, which will load all pre-processed data:
 
 ```
-$ java -jar strawberry-loader-0.2.0-rc3.jar \
+$ java -jar strawberry-loader-0.2.0.jar \
     load \
     --aws-access-key-id $AWS_ACCESS_KEY_ID \
     --aws-secret-access-key $AWS_SECRET_KEY \
