@@ -51,9 +51,9 @@ Two things you need to create manually are Snowflake database and DynamoDB table
 To do this you need to use `setup` CLI action for Snowflake Loader:
 
 ```
-$ aws s3 cp s3://snowplow-hosted-assets/4-storage/strawberry-loader/strawberry-loader-0.2.0.jar .
+$ aws s3 cp s3://snowplow-hosted-assets/4-storage/strawberry-loader/strawberry-loader-0.3.0-rc1.jar .
 
-$ java -jar strawberry-loader-0.2.0.jar \
+$ java -jar strawberry-loader-0.3.0-rc1.jar \
     setup \
     --aws-access-key-id "${aws_access_key_id}" \
     --aws-secret-access-key "${aws_secret_access_key}" \
@@ -104,7 +104,7 @@ Everything else is optional. Edit and save below as `cluster.json`:
          "service":"EMR_DefaultRole"
       },
       "ec2":{
-         "amiVersion":"5.5.0",
+         "amiVersion":"5.9.0",
          "keyName":"key-name",
          "location":{
             "vpc":{
@@ -183,7 +183,7 @@ Edit and save below as `playbook.json`:
                "--class",
                "com.snowplowanalytics.snowflake.transformer.Main",
 
-               "s3://snowplow-hosted-assets/4-storage/strawberry-transformer/strawberry-transformer-0.2.0.jar",
+               "s3://snowplow-hosted-assets/4-storage/strawberry-transformer/strawberry-transformer-0.3.0-rc1.jar",
 
                "--input",
                "{{.transformerInput}}",
@@ -216,7 +216,7 @@ This will start Transformer on EMR cluster, which will process enriched data and
 Next step is to run loader, which will load all pre-processed data:
 
 ```
-$ java -jar strawberry-loader-0.2.0.jar \
+$ java -jar strawberry-loader-0.3.0-rc1.jar \
     load \
     --aws-access-key-id $AWS_ACCESS_KEY_ID \
     --aws-secret-access-key $AWS_SECRET_KEY \
@@ -238,7 +238,7 @@ Script requires to have Python 3, Snowplow Python Analytics SDK 0.2.3+ and boto3
 
 ```
 $ pip install boto3 snowplow_analytics_sdk
-$ wget https://raw.githubusercontent.com/snowplow-product/snowplow-snowflake-loader/release/0.2.0/backfill.py   # Won't actually be downloaded as repository is private
+$ wget https://raw.githubusercontent.com/snowplow-product/snowplow-snowflake-loader/release/0.3.0/backfill.py   # Won't actually be downloaded as repository is private
 ```
 
 Script accepts 6 required arguments. Notice `startdate`, this is the date since which (inclusive) transformer should process run ids:
@@ -258,6 +258,10 @@ $ ./backfill.py \
 * To update Snowflake infrastructure another `setup` must be launched - it'll create a new file format `snowplow_enriched_json`
 * Both `setup` and `load` subcommands now accept required `--snowflake-region` option
 
+
+## Upgrading from 0.2.0
+
+* Snowflake transformer now depends on Spark 2.2.0 and therefore requires `amiVersion` in `cluster.json` to be set to `5.9.0`
 
 [warehouses]: https://docs.snowflake.net/manuals/user-guide/warehouses.html
 [stages]: https://docs.snowflake.net/manuals/user-guide/data-load-create-stage.html#external-locations
