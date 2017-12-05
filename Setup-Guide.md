@@ -1,3 +1,5 @@
+<a name="top" />
+
 ## Using Snowplow Snowflake Loader
 
 ### Overview
@@ -7,32 +9,37 @@ Snowflake Loader consists of two independent applications:
 * Snowplow Snowflake Transformer - Spark job responsible for transformning enriched events into Snowflake-compatible format
 * Snowplow Snowflake Loader - CLI application responsible for loading Snowplow-compatible enriched events into Snowflake DB
 
-Both applications communicate through DynamoDB table", "called processing manifest and maintaining pipeline state.
+Both applications communicate through DynamoDB table, called "processing manifest" and used to maintain pipeline state.
+Both applications use same self-describing JSON configuration file of [schema][config-schema] `com.snowplowanalytics.snowplow.storage/snowflake_config/jsonschema/1-0-0`, which contain both transformer- and loader-specific properties.
 
-### Caution
-
-While Snowflake loader is not publicly available - assets called "strawberry-loader" and "strawberry-transformer" instead of "snowplow-snowflake-loader" and "snowplow-snowflake-transformer" respectively.
+Snowflake loader is publicly available since version 0.3.0.
 
 ### Configuration
 
-During setup we'll refer to following configuration properties.
+Self-describing configuration JSON can contain following properties:
 
-* `$AWS_ACCESS_KEY_ID` - AWS Access Key. Used to access DynamoDB and S3
-* `$AWS_SECRET_KEY` - AWS Secret Key. Used to access DynamoDB and S3
-* `$AWS_REGION` - AWS Region used by Transformer to access S3, DynamoDB
-* `$DYNAMODB_MANIFEST` - AWS DynamoDB table name with processing manifest. Needs to be created manually
+* `name` - Required human-readable configuration name, e.g. `Snowflake config`
+* `id` - Optional machine-readable configuration id, e.g. UUID
+* `accessKeyId` - Optional AWS Access Key Id. If omitted for loader - it'll try to extract credentials from stage
+* `secretAccessKey` - Optional AWS Secret Access Key. If omitted for loader - it'll try to extract credentials from stage
+* `awsRegion` - AWS Region used by Transformer to access S3 and DynamoDB
+* `manifest` - AWS DynamoDB table name with processing manifest. Needs to be created manually (e.g. `snowflake-event-manifest`)
+* `snowflakeRegion` - AWS Region used by Snowflake to access its endpoint. Recommended to use same as `$AWS_REGION` if possible
+* `database` - Snowflake Database name. Database must be created manually (e.g. `acme-snowplow`)
+* `input` - S3 URL to Snowplow enriched events archive (e.g. `s3://com-acme-snowplow/archive/enriched/`)
+* `stage` - Arbitrary name for Snowflake Stage. Stage created automatically during setup step (e.g. `snowplow_stage`)
+* `stageUrl` - URL for Transformer-processed data (e.g. `s3://com-acme-snowplow/snowflake/stage/`)
+* `warehouse` - Snowflake Warehouse. Warehouse automatically created during setup step (e.g. `snowplow_wh`)
+* `schema` - Snowflake DB schema. Schema automatically created during setup step (e.g. `atomic`)
+* `account` - Snowflake account name. Must be obtained from Snowflake
+* `username` -  Snowflake username. Must be obtained from Snowflake
+* `password` - Snowflake password. Must be obtained from Snowflake
+* `purpose` - Always `ENRICHED_EVENTS`
 
-* `$STAGE_NAME` - Arbitrary name for Snowflake Stage. Stage created automatically during setup step (e.g. `snowplow_stage`)
-* `$TRANSFORMER_OUTPUT` - URL for Snowflake step. This is usually S3 output dir of Snowflake Transformer (e.g. `s3://com-acme-snowplow/snowflake`)
+Also, both loader and transformer require Iglu Resolver configuration JSON. So far it used only to validate configuration JSON.
 
-* `$SNOWFLAKE_REGION` - AWS Region used by Snowflake to access its endpoint. Recommended to use same as `$AWS_REGION`
-* `$SNOWFLAKE_USER` - Snowflake username. Must be obtained from Snowflake
-* `$SNOWFLAKE_PASSWORD` - Snowflake password. Must be obtained from Snowflake
-* `$SNOWFLAKE_ACCOUNT` - Snowflake account name. Must be obtained from Snowflake
-* `$SNOWFLAKE_WAREHOUSE` - Arbitrary name for Snowflake Warehouse. Warehouse automatically created during setup step (e.g. `snowplow_wh`)
-* `$SNOWFLAKE_DB` - Snowflake Database name. Database must be created manually
-
-Transformer accepts some of above options (except all Snowflake-specific) and `$TRANSFORMER_INPUT`, which is enriched archive.
+Both configuration and resolver can be passed as base64-encoded string with additional `--base64` flag.
+Loader also can be invoked from local machine with plain file-paths (`--base64` need to be omitted then).
 
 ### Setup
 
@@ -41,49 +48,57 @@ Snowflake Loader provides quick setup action that automatically creates followin
 * `atomic` database schema
 * `atomic.events` table to store enriched events
 * [File format][file-formats] - entity to describe how Snowplow enriched data should be processed
-* [External Stage][stages] in `atomic` schema - reference to S3 path; output of Snowplow Snowflake Transformer
+* [External Stage][stages] in `atomic` schema - reference to S3 path; output of Snowplow Snowflake Transformer. Can optionally contain AWS credentials
 * [Virtual Warehouse][warehouses] - computing entity of Snowflake; smallest (X-Small) be default
 
 All above safely can have default settings. Warehouse can be scaled up manually.
 
-Two things you need to create manually are Snowflake database and DynamoDB table. After database is created, you can run autosetup.
+Two things you need to create manually are Snowflake database and DynamoDB table. After database is created, you can run `setup`.
 
 To do this you need to use `setup` CLI action for Snowflake Loader:
 
 ```
-$ aws s3 cp s3://snowplow-hosted-assets/4-storage/strawberry-loader/strawberry-loader-0.3.0-rc1.jar .
+$ aws s3 cp s3://snowplow-hosted-assets/4-storage/snowflake-loader/snowplow-snowflake-loader-0.3.0-rc7.jar .
 
-$ java -jar strawberry-loader-0.3.0-rc1.jar \
+$ java -jar snowplow-snowflake-transformer-0.3.0-rc7.jar \
     setup \
-    --aws-access-key-id "${aws_access_key_id}" \
-    --aws-secret-access-key "${aws_secret_access_key}" \
-    --aws-region ${aws_region} \
-    --manifest-table "${manifest_table}" \
-    --snowflake-region ${snowflake_region} \
-    --stage-name "${stage_name}" \
-    --stage-url "${stage_url}" \
-    --user "${user}" \
-    --password "${password}" \
-    --account "${account}" \
-    --warehouse "${warehouse}" \
-    --db "${db}"
+    --config /path/to/self-describing-config.json \
+    --resolver /path/to/resolver.json 
+
+# OR
+
+$ java -jar snowplow-snowflake-transformer-0.3.0-rc7.jar \
+    setup \
+    --base64
+    --config $(cat /path/to/self-describing-config.json | base64 -w 0) \
+    --resolver $(cat /path/to/resolver.json | base64 -w 0)
 ```
+
+<a name="creds" />
+
+#### Storing credentials
+
+There's two options on how to store AWS credentials:
+
+1. In `config.json` - insecure as it'll be shown in EMR console (base64-encoded)
+2. In Snowflake stage
+
+2.1. This can be added manually (if stage already exists). Snowflake Console -> Databases -> YOUR DB -> Stages -> Edit YOUR STAGE
+2.2. During `setup` from local machine (if stage doesn't exist). If you add credentials to config, run `setup` - they'll be added to stage and after than can be safely removed from config
 
 #### DynamoDB
 
-To use DynamoDB table as processing manifest you need to create table with partition key `RunId` with string type.
-We refer to table name as `$DYNAMODB_MANIFEST`.
+To use DynamoDB table as processing manifest you need to create table with partition key `RunId` with string type and fill `manifest` property in configuration with newly created table name.
 
 #### Snowflake
 
-Snowplow data in Snowflake is stored in single fat table called `atomic.events`. Schema can be optionally configured via `--schema` option.
+Snowplow data in Snowflake is stored in single fat table called `atomic.events` (schema can be changed, table name cannot).
 
 Initial `atomic.events` DDL for Snowflake can be found in [atomic-def.sql][atomic-def]. 
 
 #### Dataflow Runner
 
-Dataflow Runner used to run Snowplow Snowflake Transformer Spark job on EMR cluster.
-(It could also run loader, but then we'll have to expose Snowflake credentials).
+Dataflow Runner used to run Snowplow Snowflake Transformer Spark job on EMR cluster.  It also can run loader.
 
 EMR Cluster has default configuration. Only `ec2.keyName` and `logUri` must be changed.
 Everything else is optional. Edit and save below as `cluster.json`:
@@ -183,20 +198,31 @@ Edit and save below as `playbook.json`:
                "--class",
                "com.snowplowanalytics.snowflake.transformer.Main",
 
-               "s3://snowplow-hosted-assets/4-storage/strawberry-transformer/strawberry-transformer-0.3.0-rc1.jar",
+               "s3://snowplow-hosted-assets/4-storage/snowflake-loader/snowplow-snowflake-transformer-0.3.0-rc7.jar",
 
-               "--input",
-               "{{.transformerInput}}",
-               "--output",
-               "{{.transformerOutput}}",
-               "--aws-access-key-id",
-               "{{.awsAccessKeyId}}",
-               "--aws-region",
-               "{{.awsRegion}}",
-               "--aws-secret-access-key",
-               "{{.awsSecretAccessKey}}",
-               "--manifest-table",
-               "{{.snowflakeManifest}}"
+               "--config",
+               "{{.config}}",
+               "--resolver",
+               "{{.resolver}}"
+            ]
+         },
+
+         {
+            "type":"CUSTOM_JAR",
+            "name":"Snowflake Loader",
+            "actionOnFailure":"CANCEL_AND_WAIT",
+            "jar":"command-runner.jar",
+            "arguments":[
+               "s3://snowplow-hosted-assets/4-storage/snowflake-loader/snowplow-snowflake-loader-0.3.0-rc7.jar",
+               "com.snowplowanalytics.snowflake.loader.Main",
+
+
+               "load",
+               "--base64",
+               "--config",
+               "{{.config}}",
+               "--resolver",
+               "{{.resolver}}"
             ]
          }
       ],
@@ -208,27 +234,12 @@ Edit and save below as `playbook.json`:
 To run above configuration you can use following command:
 
 ```
-$ dataflow-runner run-transient --emr-config cluster.json --emr-playbook playbook.json --vars transformerInput,$TRANSFORMER_INPUT,transformerOutput,$TRANSFORMER_OUTPUT,awsAccessKeyId,$AWS_ACCESS_KEY_ID,awsSecretAccessKey,$AWS_SECRET_KEY,snowflakeManifest,$DYNAMODB_MANIFEST,awsRegion,$AWS_REGION
+CONFIG=$(cat /path/to/self-describing-config.json | base64 -w 0)
+RESOLVER=$(cat /path/to/resolver.json | base64 -w 0)
+$ dataflow-runner run-transient --emr-config cluster.json --emr-playbook playbook.json --vars config,$CONFIG,resolver,$RESOLVER
 ```
 
-This will start Transformer on EMR cluster, which will process enriched data and populate DynamoDB manifest.
-
-Next step is to run loader, which will load all pre-processed data:
-
-```
-$ java -jar strawberry-loader-0.3.0-rc1.jar \
-    load \
-    --aws-access-key-id $AWS_ACCESS_KEY_ID \
-    --aws-secret-access-key $AWS_SECRET_KEY \
-    --aws-region $AWS_REGION \
-    --manifest-table $DYNAMODB_MANIFEST \
-    --stage-name $STAGE_NAME \
-    --user $SNOWFLAKE_USER \
-    --password $SNOWFLAKE_PASSWORD \
-    --account $SNOWFLAKE_ACCOUNT \
-    --warehouse $SNOWFLAKE_WAREHOUSE \
-    --db $SNOWFLAKE_DB
-```
+This will start both Transformer and Loader on EMR cluster. Loader also can be launched on local machine.
 
 ### Back-populating run manifest
 
@@ -261,9 +272,13 @@ $ ./backfill.py \
 
 ## Upgrading from 0.2.0
 
+* Biggest change is that both transformer and loader now accept common configuration file (`--configuration`) and Iglu Resolver config (`--resolver`) instead of specific CLI options
+* If you don't want to store credentials in config and already have existing stage - you'll need to [add credentials][#creds] to stage object.
 * Snowflake transformer now depends on Spark 2.2.0 and therefore requires `amiVersion` in `cluster.json` to be set to `5.9.0`
+
 
 [warehouses]: https://docs.snowflake.net/manuals/user-guide/warehouses.html
 [stages]: https://docs.snowflake.net/manuals/user-guide/data-load-create-stage.html#external-locations
 [file-formats]: https://docs.snowflake.net/manuals/user-guide/data-load-create-file-format.html
 [atomic-def]: https://github.com/snowplow/snowplow-snowflake-loader/blob/master/snowflake-storage/sql/atomic-def.sql
+[config-schema]: https://raw.githubusercontent.com/snowplow/iglu-central/master/schemas/com.snowplowanalytics.snowplow.storage/snowflake_config/jsonschema/1-0-0
