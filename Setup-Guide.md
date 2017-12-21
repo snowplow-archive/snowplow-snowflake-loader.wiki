@@ -32,13 +32,50 @@ Self-describing configuration JSON can contain following properties:
 * `schema` - Snowflake DB schema. Schema automatically created during setup step (e.g. `atomic`)
 * `account` - Snowflake account name. Must be obtained from Snowflake
 * `username` -  Snowflake username. Must be obtained from Snowflake
-* `password` - Snowflake password. Must be obtained from Snowflake
+* `password` - Explained below
 * `purpose` - Always `ENRICHED_EVENTS`
 
 Following authentication options (`auth`) are possible:
 
 * `roleArn` and `sessionDuration` - Temporary credentials. Recommended. 
 * `accessKeyId` and `secretAccessKey` - Static AWS credentials. Do not use this when launching loader as EMR step
+
+`password` can be passed in two forms:
+
+* As `ec2ParameterStore` object. Password will be safely stored in EC2 Parameter store and not exposed. Recommended
+* Plain string
+
+Final configuration can look like following:
+
+```json
+{
+  "schema": "iglu:com.snowplowanalytics.snowplow.storage/snowflake_config/jsonschema/1-0-0",
+  "data": {
+    "name": "Strawberry",
+    "awsRegion": "us-east-1",
+    "auth": {
+        "roleArn": "arn:aws:iam::123456987010:role/SnowflakeLoadRole",
+        "sessionDuration": 900
+    },
+    "manifest": "snowplow-snowflake-manifest",
+    "snowflakeRegion": "us-west-1",
+    "database": "snowplowdb",
+    "input": "s3://archive/enriched/",
+    "stage": "snowplow_stage",
+    "stageUrl": "s3://archive/snowflake/transformed/",
+    "warehouse": "wh",
+    "schema": "atomic",
+    "account": "acme",
+    "username": "loader",
+    "password": {
+        "ec2ParameterStore": {
+            "parameterName": "snowplow.snowflake.password"
+        }
+    },
+    "purpose": "ENRICHED_EVENTS"
+  }
+  }
+```
 
 Also, both loader and transformer require Iglu Resolver configuration JSON. So far it used only to validate configuration JSON.
 
@@ -282,18 +319,14 @@ Edit and save below as `playbook.json`:
             "type":"CUSTOM_JAR",
             "name":"Snowflake Loader",
             "actionOnFailure":"CANCEL_AND_WAIT",
-            "jar":"command-runner.jar",
+            "jar":"s3://snowplow-hosted-assets/4-storage/snowflake-loader/snowplow-snowflake-loader-0.3.0-rc7.jar",
             "arguments":[
-               "s3://snowplow-hosted-assets/4-storage/snowflake-loader/snowplow-snowflake-loader-0.3.0-rc7.jar",
-               "com.snowplowanalytics.snowflake.loader.Main",
-
-
                "load",
                "--base64",
                "--config",
-               "{{.config}}",
+               "{{base64File "./config.json"}}",
                "--resolver",
-               "{{.resolver}}"
+               "{{base64File "./resolver.json"}}"
             ]
          }
       ],
@@ -305,12 +338,12 @@ Edit and save below as `playbook.json`:
 To run above configuration you can use following command:
 
 ```
-CONFIG=$(cat /path/to/self-describing-config.json | base64 -w 0)
-RESOLVER=$(cat /path/to/resolver.json | base64 -w 0)
-$ dataflow-runner run-transient --emr-config cluster.json --emr-playbook playbook.json --vars config,$CONFIG,resolver,$RESOLVER
+$ dataflow-runner run-transient --emr-config cluster.json --emr-playbook playbook.json
 ```
 
-This will start both Transformer and Loader on EMR cluster. Loader also can be launched on local machine.
+This will start both Transformer and Loader on EMR cluster. 
+
+Note that loader also can be launched on local machine, with paths specified for `--config` and `--resolver` - you'll have to omit `--base64` for that.
 
 ### Back-populating run manifest
 
@@ -344,7 +377,7 @@ $ ./backfill.py \
 ## Upgrading from 0.2.0
 
 * Biggest change is that both transformer and loader now accept common configuration file (`--configuration`) and Iglu Resolver config (`--resolver`) instead of specific CLI options
-* Static credentials are considered deprecated now, use AWS Role
+* Static credentials are considered deprecated now, use AWS Role (or Snowflake stage)
 * If you don't want to store credentials in config and already have existing stage - you'll need to [add credentials][#creds] to stage object.
 * Snowflake transformer now depends on Spark 2.2.0 and therefore requires `amiVersion` in `cluster.json` to be set to `5.9.0`
 
