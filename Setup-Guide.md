@@ -20,8 +20,7 @@ Self-describing configuration JSON can contain following properties:
 
 * `name` - Required human-readable configuration name, e.g. `Snowflake config`
 * `id` - Optional machine-readable configuration id, e.g. UUID
-* `accessKeyId` - Optional AWS Access Key Id. If omitted for loader - it'll try to extract credentials from stage
-* `secretAccessKey` - Optional AWS Secret Access Key. If omitted for loader - it'll try to extract credentials from stage
+* `auth` - Object, containing information about how Snowflake should authenticate itself to load transformed data from S3. Explained below
 * `awsRegion` - AWS Region used by Transformer to access S3 and DynamoDB
 * `manifest` - AWS DynamoDB table name with processing manifest. Needs to be created manually (e.g. `snowflake-event-manifest`)
 * `snowflakeRegion` - AWS Region used by Snowflake to access its endpoint. Recommended to use same as `$AWS_REGION` if possible
@@ -36,12 +35,87 @@ Self-describing configuration JSON can contain following properties:
 * `password` - Snowflake password. Must be obtained from Snowflake
 * `purpose` - Always `ENRICHED_EVENTS`
 
+Following authentication options (`auth`) are possible:
+
+* `roleArn` and `sessionDuration` - Temporary credentials. Recommended. 
+* `accessKeyId` and `secretAccessKey` - Static AWS credentials. Do not use this when launching loader as EMR step
+
 Also, both loader and transformer require Iglu Resolver configuration JSON. So far it used only to validate configuration JSON.
 
 Both configuration and resolver can be passed as base64-encoded string with additional `--base64` flag.
 Loader also can be invoked from local machine with plain file-paths (`--base64` need to be omitted then).
 
 ### Setup
+
+#### Setting up a load role
+
+This section is only for users loading data into Snowflake using `roleArn`/`sessionDuration` auth mechanism.
+With this mechanism, Snowflake Loader sends `AssumeRole` request to AWS [Security Token Service][aws-sts] and it returns temporary credentials (with lifespan equal `sessionDuration` of seconds), which then passed with [COPY INTO][copy-into] statement, allowing Snowflake to aunthenticate itself in your account.
+This is similar to what RDB Loader does for loading Redshift, main difference is that Snowflake Loader authenticates third-party AWS account (belonging to Snowflake Computing) to read data from S3.
+
+**We highly recommend** to use this method instead of static credentials.
+
+First step is to [create necessary AWS IAM entities][bucket-settings] restricted only to reading data from S3.
+
+Create following IAM Policy, called `SnowflakeLoadPolicy`:
+
+```json
+{
+    "Version": "2012-10-17",
+    "Statement": [
+        {
+            "Sid": "VisualEditor0",
+            "Effect": "Allow",
+            "Action": [
+                "s3:GetAccelerateConfiguration",
+                "s3:GetObject",
+                "s3:GetObjectVersion"
+            ],
+            "Resource": [
+                "arn:aws:s3:::YOUR-SNOWFLAKE-BUCKET/prefix/*"
+            ]
+        },
+        {
+            "Sid": "VisualEditor1",
+            "Effect": "Allow",
+            "Action": [
+                "s3:ListBucket"
+            ],
+            "Resource": [
+                "arn:aws:s3:::YOUR-SNOWFLAKE-BUCKET"
+            ]
+        }
+    ]
+}
+```
+
+This policy allows read-only access to your S3 bucket.
+
+Next, you need to create an IAM role that will provide credentials.
+
+1. `IAM -> Roles -> Create role -> AWS service -> EC2`
+2. Attach just created `SnowflakeLoadPolicy`
+3. `Trust relationships -> Edit Trust relationship`
+4. Insert following document (replacing 123456789123 with your account id and EMR_EC2_DefaultRole with your EMR role) and save it:
+
+```json
+{
+  "Version": "2012-10-17",
+  "Statement": [
+    {
+      "Effect": "Allow",
+      "Principal": {
+        "AWS": "arn:aws:iam::123456789123:role/EMR_EC2_DefaultRole"
+      },
+      "Action": "sts:AssumeRole"
+    }
+  ]
+}
+```
+
+5. Now save Role ARN as your `roleArn` in target configuration
+
+#### Setting up Snowflake
 
 Snowflake Loader provides quick setup action that automatically creates following entities:
 
@@ -76,15 +150,12 @@ $ java -jar snowplow-snowflake-transformer-0.3.0-rc7.jar \
 
 <a name="creds" />
 
-#### Storing credentials
+#### Storing credentials in stage
 
-There's two options on how to store AWS credentials:
+Apart from using AWS Role and static credentials, it is also possible to save credentials in Snowflake stage.
 
-1. In `config.json` - insecure as it'll be shown in EMR console (base64-encoded)
-2. In Snowflake stage
-
-2.1. This can be added manually (if stage already exists). Snowflake Console -> Databases -> YOUR DB -> Stages -> Edit YOUR STAGE
-2.2. During `setup` from local machine (if stage doesn't exist). If you add credentials to config, run `setup` - they'll be added to stage and after than can be safely removed from config
+This can be added manually (if stage already exists). Snowflake Console -> Databases -> YOUR DB -> Stages -> Edit YOUR STAGE
+Or during `setup` from local machine (if stage doesn't exist). If you add credentials to config, run `setup` - they'll be added to stage and after than can be safely removed from config
 
 #### DynamoDB
 
@@ -273,6 +344,7 @@ $ ./backfill.py \
 ## Upgrading from 0.2.0
 
 * Biggest change is that both transformer and loader now accept common configuration file (`--configuration`) and Iglu Resolver config (`--resolver`) instead of specific CLI options
+* Static credentials are considered deprecated now, use AWS Role
 * If you don't want to store credentials in config and already have existing stage - you'll need to [add credentials][#creds] to stage object.
 * Snowflake transformer now depends on Spark 2.2.0 and therefore requires `amiVersion` in `cluster.json` to be set to `5.9.0`
 
@@ -282,3 +354,6 @@ $ ./backfill.py \
 [file-formats]: https://docs.snowflake.net/manuals/user-guide/data-load-create-file-format.html
 [atomic-def]: https://github.com/snowplow/snowplow-snowflake-loader/blob/master/snowflake-storage/sql/atomic-def.sql
 [config-schema]: https://raw.githubusercontent.com/snowplow/iglu-central/master/schemas/com.snowplowanalytics.snowplow.storage/snowflake_config/jsonschema/1-0-0
+[aws-sts]: http://docs.aws.amazon.com/STS/latest/APIReference/Welcome.html
+[copy-into]: https://docs.snowflake.net/manuals/sql-reference/sql/copy-into-table.html
+[bucket-settings]: https://docs.snowflake.net/manuals/user-guide/data-load-s3-config.html
