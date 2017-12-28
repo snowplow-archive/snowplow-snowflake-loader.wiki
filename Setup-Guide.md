@@ -169,16 +169,16 @@ Two things you need to create manually are Snowflake database and DynamoDB table
 To do this you need to use `setup` CLI action for Snowflake Loader:
 
 ```
-$ aws s3 cp s3://snowplow-hosted-assets/4-storage/snowflake-loader/snowplow-snowflake-loader-0.3.0-rc7.jar .
+$ aws s3 cp s3://snowplow-hosted-assets/4-storage/snowflake-loader/snowplow-snowflake-loader-0.3.0.jar .
 
-$ java -jar snowplow-snowflake-transformer-0.3.0-rc7.jar \
+$ java -jar snowplow-snowflake-transformer-0.3.0.jar \
     setup \
     --config /path/to/self-describing-config.json \
     --resolver /path/to/resolver.json 
 
 # OR
 
-$ java -jar snowplow-snowflake-transformer-0.3.0-rc7.jar \
+$ java -jar snowplow-snowflake-transformer-0.3.0.jar \
     setup \
     --base64
     --config $(cat /path/to/self-describing-config.json | base64 -w 0) \
@@ -306,7 +306,7 @@ Edit and save below as `playbook.json`:
                "--class",
                "com.snowplowanalytics.snowflake.transformer.Main",
 
-               "s3://snowplow-hosted-assets/4-storage/snowflake-loader/snowplow-snowflake-transformer-0.3.0-rc7.jar",
+               "s3://snowplow-hosted-assets/4-storage/snowflake-loader/snowplow-snowflake-transformer-0.3.0.jar",
 
                "--config",
                "{{.config}}",
@@ -319,7 +319,7 @@ Edit and save below as `playbook.json`:
             "type":"CUSTOM_JAR",
             "name":"Snowflake Loader",
             "actionOnFailure":"CANCEL_AND_WAIT",
-            "jar":"s3://snowplow-hosted-assets/4-storage/snowflake-loader/snowplow-snowflake-loader-0.3.0-rc7.jar",
+            "jar":"s3://snowplow-hosted-assets/4-storage/snowflake-loader/snowplow-snowflake-loader-0.3.0.jar",
             "arguments":[
                "load",
                "--base64",
