@@ -12,7 +12,7 @@ Snowflake Loader consists of two independent applications:
 Both applications communicate through DynamoDB table, called "processing manifest" and used to maintain pipeline state.
 Both applications use same self-describing JSON configuration file of [schema][config-schema] `com.snowplowanalytics.snowplow.storage/snowflake_config/jsonschema/1-0-0`, which contain both transformer- and loader-specific properties.
 
-Snowflake loader is publicly available since version 0.3.0.
+Snowflake loader is publicly available since version 0.3.1.
 
 ### Configuration
 
@@ -169,9 +169,9 @@ Two things you need to create manually are Snowflake database and DynamoDB table
 To do this you need to use `setup` CLI action for Snowflake Loader:
 
 ```
-$ aws s3 cp s3://snowplow-hosted-assets/4-storage/snowflake-loader/snowplow-snowflake-loader-0.3.0.jar .
+$ aws s3 cp s3://snowplow-hosted-assets/4-storage/snowflake-loader/snowplow-snowflake-loader-0.3.1.jar .
 
-$ java -jar snowplow-snowflake-transformer-0.3.0.jar \
+$ java -jar snowplow-snowflake-transformer-0.3.1.jar \
     setup \
     --config /path/to/self-describing-config.json \
     --resolver /path/to/resolver.json 
@@ -306,7 +306,7 @@ Edit and save below as `playbook.json`:
                "--class",
                "com.snowplowanalytics.snowflake.transformer.Main",
 
-               "s3://snowplow-hosted-assets/4-storage/snowflake-loader/snowplow-snowflake-transformer-0.3.0.jar",
+               "s3://snowplow-hosted-assets/4-storage/snowflake-loader/snowplow-snowflake-transformer-0.3.1.jar",
 
                "--config",
                "{{.config}}",
@@ -319,7 +319,7 @@ Edit and save below as `playbook.json`:
             "type":"CUSTOM_JAR",
             "name":"Snowflake Loader",
             "actionOnFailure":"CANCEL_AND_WAIT",
-            "jar":"s3://snowplow-hosted-assets/4-storage/snowflake-loader/snowplow-snowflake-loader-0.3.0.jar",
+            "jar":"s3://snowplow-hosted-assets/4-storage/snowflake-loader/snowplow-snowflake-loader-0.3.1.jar",
             "arguments":[
                "load",
                "--base64",
@@ -353,7 +353,7 @@ Script requires to have Python 3, Snowplow Python Analytics SDK 0.2.3+ and boto3
 
 ```
 $ pip install boto3 snowplow_analytics_sdk
-$ wget https://raw.githubusercontent.com/snowplow-product/snowplow-snowflake-loader/release/0.3.0/backfill.py   # Won't actually be downloaded as repository is private
+$ wget https://raw.githubusercontent.com/snowplow-incubator/snowplow-snowflake-loader/release/0.3.1/backfill.py   # Won't actually be downloaded as repository is private
 ```
 
 Script accepts 6 required arguments. Notice `startdate`, this is the date since which (inclusive) transformer should process run ids:
