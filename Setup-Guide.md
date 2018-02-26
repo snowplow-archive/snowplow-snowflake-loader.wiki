@@ -178,7 +178,7 @@ $ java -jar snowplow-snowflake-transformer-0.3.1.jar \
 
 # OR
 
-$ java -jar snowplow-snowflake-transformer-0.3.0.jar \
+$ java -jar snowplow-snowflake-transformer-0.3.1.jar \
     setup \
     --base64
     --config $(cat /path/to/self-describing-config.json | base64 -w 0) \
@@ -309,9 +309,9 @@ Edit and save below as `playbook.json`:
                "s3://snowplow-hosted-assets/4-storage/snowflake-loader/snowplow-snowflake-transformer-0.3.1.jar",
 
                "--config",
-               "{{.config}}",
+               "{{base64File "./config.json"}}",
                "--resolver",
-               "{{.resolver}}"
+               "{{base64File "./resolver.json"}}"
             ]
          },
 
@@ -378,7 +378,7 @@ $ ./backfill.py \
 
 * Biggest change is that both transformer and loader now accept common configuration file (`--configuration`) and Iglu Resolver config (`--resolver`) instead of specific CLI options
 * Static credentials are considered deprecated now, use AWS Role (or Snowflake stage)
-* If you don't want to store credentials in config and already have existing stage - you'll need to [add credentials][#creds] to stage object.
+* If you don't want to store credentials in config and already have existing stage - you'll need to [add credentials](#creds) to stage object.
 * Snowflake transformer now depends on Spark 2.2.0 and therefore requires `amiVersion` in `cluster.json` to be set to `5.9.0`
 
 
