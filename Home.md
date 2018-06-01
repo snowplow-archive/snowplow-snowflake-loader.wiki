@@ -9,7 +9,7 @@ This is a project to load Snowplow enriched events into the [Snowflake cloud dat
 This application consists of two independent apps:
 
 1. **Snowplow Snowflake Transformer**, a Spark job which reads Snowplow enriched events from Amazon S3 and writes them back into S3 in a format ready for Snowflake
-2. **Snowplow Snowflake Loader**, a Scala app which takes the Snowflake-ready data in Redshift and loads it into Snowflake
+2. **Snowplow Snowflake Loader**, a Scala app which takes the Snowflake-ready data in S3 and loads it into Snowflake
 
 ### Snowplow Snowflake Transformer
 
@@ -32,7 +32,7 @@ The Transformer:
 
 #### Overview
 
-This is a Scala app which takes the Snowflake-ready data in Redshift and loads it into Snowflake.
+This is a Scala app which takes the Snowflake-ready data in S3 loads it into Snowflake.
 
 #### Algorithm
 
