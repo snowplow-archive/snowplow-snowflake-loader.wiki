@@ -10,7 +10,7 @@ Snowflake Loader consists of two independent applications:
 * Snowplow Snowflake Loader - CLI application responsible for loading Snowplow-compatible enriched events into Snowflake DB
 
 Both applications communicate through DynamoDB table, called "processing manifest" and used to maintain pipeline state.
-Both applications use same self-describing JSON configuration file of [schema][config-schema] `com.snowplowanalytics.snowplow.storage/snowflake_config/jsonschema/1-0-0`, which contain both transformer- and loader-specific properties.
+Both applications use same self-describing JSON configuration file of [schema][config-schema] `com.snowplowanalytics.snowplow.storage/snowflake_config/jsonschema/1-0-1`, which contain both transformer- and loader-specific properties.
 
 Snowflake loader is publicly available since version 0.3.1.
 
@@ -33,6 +33,8 @@ Self-describing configuration JSON can contain following properties:
 * `account` - Snowflake account name. Must be obtained from Snowflake
 * `username` -  Snowflake username. Must be obtained from Snowflake
 * `password` - Explained below
+* `maxError` - Optional Snowflake setting - a table copy statement will skip an input file when the number of errors in it exceeds the specified number.
+* `jdbcHost` - An optional host for the JDBC driver that has priority over automatically derived hosts.
 * `purpose` - Always `ENRICHED_EVENTS`
 
 Following authentication options (`auth`) are possible:
@@ -49,7 +51,7 @@ Final configuration can look like following:
 
 ```json
 {
-  "schema": "iglu:com.snowplowanalytics.snowplow.storage/snowflake_config/jsonschema/1-0-0",
+  "schema": "iglu:com.snowplowanalytics.snowplow.storage/snowflake_config/jsonschema/1-0-1",
   "data": {
     "name": "Strawberry",
     "awsRegion": "us-east-1",
@@ -72,15 +74,58 @@ Final configuration can look like following:
             "parameterName": "snowplow.snowflake.password"
         }
     },
+    "maxError": 1,
+    "jdbcHost": "acme.snowflakecomputing.com",
     "purpose": "ENRICHED_EVENTS"
   }
-  }
+}
 ```
 
 Also, both loader and transformer require Iglu Resolver configuration JSON. So far it used only to validate configuration JSON.
 
 Both configuration and resolver can be passed as base64-encoded string with additional `--base64` flag.
 Loader also can be invoked from local machine with plain file-paths (`--base64` need to be omitted then).
+
+#### Cross-batch deduplication
+
+_(Note that the feature described below is experimental as of version 0.4.0.)_
+
+Since version 0.4.0, Snowflake Transformer supports optional cross-batch deduplication that removes duplicate events across multiple loads using an "event manifest" DynamoDB table (not to be confused with the run manifest table). This table keeps the following information identifying events across multiple runs:
+
+* Event id - used to uniquely identify an event
+* Event fingerprint - used in conjunction with the event ID to uniquely identify duplicates
+* ETL timestamp - used to check if an event is being reprocessed due to a previous run being aborted
+* Time to live - timestamp allowing DynamoDB automatically clean-up stale objects (set to etl_tstamp plus 180 days)
+
+Cross-batch deduplication can be enabled by creating an additional config file with the following properties:
+
+* `name` - Required human-readable configuration name, e.g. `Snowflake deduplication config`
+* `id` - Required machine-readable configuration id, e.g. UUID
+* `auth` - An object containing information about authentication use to read and write data to DynamoDB. Similar to the `auth` object in the main Snowflake config, this can use a `accessKeyId`/`secretAccessKey` pair or be set to `null`, in which case default credentials will be retrieved.
+* `awsRegion` - AWS Region used by Transformer to access DynamoDB
+* `dynamodbTable` - DynamoDB table used to store information about duplicate events
+* `purpose` - Always `EVENTS_MANIFEST`
+
+An example of this auxiliary configuration is as follows:
+
+```json
+{
+  "schema": "iglu:com.snowplowanalytics.snowplow.storage/amazon_dynamodb_config/jsonschema/2-0-0",
+  "data": {
+    "name": "eventsManifest",
+    "auth": {
+      "accessKeyId": "fakeAccessKeyId",
+      "secretAccessKey": "fakeSecretAccessKey"
+    },
+    "awsRegion": "us-east-1",
+    "dynamodbTable": "acme-crossbatch-dedupe",
+    "id": "ce6c3ff2-8a05-4b70-bbaa-830c163527da",
+    "purpose": "EVENTS_MANIFEST"
+  }
+}
+```
+
+This configuration can be passed to Transformer using the optional `--events-manifest` flag, either as a file path or as a base64-encoded string if the `--base64` flag is also set.
 
 ### Setup
 
@@ -169,16 +214,16 @@ Two things you need to create manually are Snowflake database and DynamoDB table
 To do this you need to use `setup` CLI action for Snowflake Loader:
 
 ```
-$ aws s3 cp s3://snowplow-hosted-assets/4-storage/snowflake-loader/snowplow-snowflake-loader-0.3.1.jar .
+$ aws s3 cp s3://snowplow-hosted-assets/4-storage/snowflake-loader/snowplow-snowflake-loader-0.4.0.jar .
 
-$ java -jar snowplow-snowflake-transformer-0.3.1.jar \
+$ java -jar snowplow-snowflake-transformer-0.4.0.jar \
     setup \
     --config /path/to/self-describing-config.json \
     --resolver /path/to/resolver.json 
 
 # OR
 
-$ java -jar snowplow-snowflake-transformer-0.3.1.jar \
+$ java -jar snowplow-snowflake-transformer-0.4.0.jar \
     setup \
     --base64
     --config $(cat /path/to/self-describing-config.json | base64 -w 0) \
@@ -301,17 +346,21 @@ Edit and save below as `playbook.json`:
             "jar":"command-runner.jar",
             "arguments":[
                "spark-submit",
+               "--conf",
+               "spark.hadoop.mapreduce.job.outputformat.class=com.snowplowanalytics.snowflake.transformer.S3OutputFormat",
                "--deploy-mode",
                "cluster",
                "--class",
                "com.snowplowanalytics.snowflake.transformer.Main",
 
-               "s3://snowplow-hosted-assets/4-storage/snowflake-loader/snowplow-snowflake-transformer-0.3.1.jar",
+               "s3://snowplow-hosted-assets/4-storage/snowflake-loader/snowplow-snowflake-transformer-0.4.0.jar",
 
                "--config",
                "{{base64File "./config.json"}}",
                "--resolver",
-               "{{base64File "./resolver.json"}}"
+               "{{base64File "./resolver.json"}}",
+               "--events-manifest",
+               "{{base64File "./events_manifest.json"}}"
             ]
          },
 
@@ -319,7 +368,7 @@ Edit and save below as `playbook.json`:
             "type":"CUSTOM_JAR",
             "name":"Snowflake Loader",
             "actionOnFailure":"CANCEL_AND_WAIT",
-            "jar":"s3://snowplow-hosted-assets/4-storage/snowflake-loader/snowplow-snowflake-loader-0.3.1.jar",
+            "jar":"s3://snowplow-hosted-assets/4-storage/snowflake-loader/snowplow-snowflake-loader-0.4.0.jar",
             "arguments":[
                "load",
                "--base64",
@@ -353,7 +402,7 @@ Script requires to have Python 3, Snowplow Python Analytics SDK 0.2.3+ and boto3
 
 ```
 $ pip install boto3 snowplow_analytics_sdk
-$ wget https://raw.githubusercontent.com/snowplow-incubator/snowplow-snowflake-loader/release/0.3.1/backfill.py   # Won't actually be downloaded as repository is private
+$ wget https://raw.githubusercontent.com/snowplow-incubator/snowplow-snowflake-loader/release/0.4.0/backfill.py   # Won't actually be downloaded as repository is private
 ```
 
 Script accepts 6 required arguments. Notice `startdate`, this is the date since which (inclusive) transformer should process run ids:
@@ -381,12 +430,15 @@ $ ./backfill.py \
 * If you don't want to store credentials in config and already have existing stage - you'll need to [add credentials](#creds) to stage object.
 * Snowflake transformer now depends on Spark 2.2.0 and therefore requires `amiVersion` in `cluster.json` to be set to `5.9.0`
 
+## Upgrading from 0.3.0
+
+* Due to several columns in atomic.events being widened to support pseudonymization and MaxMind changes, the table schema on Snowflake will need to be migrated - in order to automatically update the relevant column definitions, run `java -jar snowplow-snowflake-loader-0.4.0.jar migrate --loader-version 0.4.0`
 
 [warehouses]: https://docs.snowflake.net/manuals/user-guide/warehouses.html
 [stages]: https://docs.snowflake.net/manuals/user-guide/data-load-create-stage.html#external-locations
 [file-formats]: https://docs.snowflake.net/manuals/user-guide/data-load-create-file-format.html
 [atomic-def]: https://github.com/snowplow/snowplow-snowflake-loader/blob/master/snowflake-storage/sql/atomic-def.sql
-[config-schema]: https://raw.githubusercontent.com/snowplow/iglu-central/master/schemas/com.snowplowanalytics.snowplow.storage/snowflake_config/jsonschema/1-0-0
+[config-schema]: https://raw.githubusercontent.com/snowplow/iglu-central/master/schemas/com.snowplowanalytics.snowplow.storage/snowflake_config/jsonschema/1-0-1
 [aws-sts]: http://docs.aws.amazon.com/STS/latest/APIReference/Welcome.html
 [copy-into]: https://docs.snowflake.net/manuals/sql-reference/sql/copy-into-table.html
 [bucket-settings]: https://docs.snowflake.net/manuals/user-guide/data-load-s3-config.html

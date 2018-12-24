@@ -17,7 +17,7 @@ This application consists of two independent apps:
 
 This is a Spark job which reads Snowplow enriched events from Amazon S3 and writes them back into S3 in a format ready for Snowflake.
 
-This Spark job is written in Scala, and makes use of the Snowplow Scala Analytics SDK.
+This Spark job is written in Scala, and makes use of the Snowplow Scala Analytics SDK as well as a Netflix-based S3 staging committer.
 
 #### Algorithm
 
@@ -25,7 +25,7 @@ The Transformer:
 
 * Reads Snowplow enriched events from S3
 * Uses the JSON transformer from the Snowplow Scala Analytics SDK to convert those enriched events into JSONs
-* Writes those enriched event JSONs back to S3 as newline-delimited gzipped files
+* Writes those enriched event JSONs back to S3 as newline-delimited gzipped files. This step uses a custom staging committer which accelerates writing to S3 from Spark by writing task outputs to a temporary directory on the local FS rather than S3.
 * Keeps track of which folders it has processed using the Snowplow Scala Analytics SDK's DynamoDB manifest functionality
 
 ### Snowplow Snowflake Loader
