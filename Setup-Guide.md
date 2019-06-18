@@ -10,7 +10,7 @@ Snowflake Loader consists of two independent applications:
 * Snowplow Snowflake Loader - CLI application responsible for loading Snowplow-compatible enriched events into Snowflake DB
 
 Both applications communicate through DynamoDB table, called "processing manifest" and used to maintain pipeline state.
-Both applications use same self-describing JSON configuration file of [schema][config-schema] `com.snowplowanalytics.snowplow.storage/snowflake_config/jsonschema/1-0-1`, which contain both transformer- and loader-specific properties.
+Both applications use same self-describing JSON configuration file of [schema][config-schema] `com.snowplowanalytics.snowplow.storage/snowflake_config/jsonschema/1-0-2`, which contain both transformer- and loader-specific properties.
 
 Snowflake loader is publicly available since version 0.3.1.
 
@@ -28,6 +28,7 @@ Self-describing configuration JSON can contain following properties:
 * `input` - S3 URL to Snowplow enriched events archive (e.g. `s3://com-acme-snowplow/archive/enriched/`)
 * `stage` - Arbitrary name for Snowflake Stage. Stage created automatically during setup step (e.g. `snowplow_stage`)
 * `stageUrl` - URL for Transformer-processed data (e.g. `s3://com-acme-snowplow/snowflake/stage/`)
+* `badOutputUrl` - URL for bad rows (e.g. `s3://com-acme-snowplow/snowflake/badrow`)
 * `warehouse` - Snowflake Warehouse. Warehouse automatically created during setup step (e.g. `snowplow_wh`)
 * `schema` - Snowflake DB schema. Schema automatically created during setup step (e.g. `atomic`)
 * `account` - Snowflake account name. Must be obtained from Snowflake
@@ -51,7 +52,7 @@ Final configuration can look like following:
 
 ```json
 {
-  "schema": "iglu:com.snowplowanalytics.snowplow.storage/snowflake_config/jsonschema/1-0-1",
+  "schema": "iglu:com.snowplowanalytics.snowplow.storage/snowflake_config/jsonschema/1-0-2",
   "data": {
     "name": "Strawberry",
     "awsRegion": "us-east-1",
@@ -64,6 +65,7 @@ Final configuration can look like following:
     "database": "snowplowdb",
     "input": "s3://archive/enriched/",
     "stage": "snowplow_stage",
+    "badOutputUrl": "s3://archive/snowflake/badrow",
     "stageUrl": "s3://archive/snowflake/transformed/",
     "warehouse": "wh",
     "schema": "atomic",
@@ -214,16 +216,16 @@ Two things you need to create manually are Snowflake database and DynamoDB table
 To do this you need to use `setup` CLI action for Snowflake Loader:
 
 ```
-$ aws s3 cp s3://snowplow-hosted-assets/4-storage/snowflake-loader/snowplow-snowflake-loader-0.4.0.jar .
+$ aws s3 cp s3://snowplow-hosted-assets/4-storage/snowflake-loader/snowplow-snowflake-loader-0.5.0.jar .
 
-$ java -jar snowplow-snowflake-transformer-0.4.0.jar \
+$ java -jar snowplow-snowflake-loader-0.5.0.jar \
     setup \
     --config /path/to/self-describing-config.json \
     --resolver /path/to/resolver.json 
 
 # OR
 
-$ java -jar snowplow-snowflake-transformer-0.4.0.jar \
+$ java -jar snowplow-snowflake-loader-0.5.0.jar \
     setup \
     --base64
     --config $(cat /path/to/self-describing-config.json | base64 -w 0) \
@@ -434,11 +436,15 @@ $ ./backfill.py \
 
 * Due to several columns in atomic.events being widened to support pseudonymization and MaxMind changes, the table schema on Snowflake will need to be migrated - in order to automatically update the relevant column definitions, run `java -jar snowplow-snowflake-loader-0.4.0.jar migrate --loader-version 0.4.0`
 
+## Upgrading from 0.4.0
+
+* Due to bad row support, URL of S3 bucket which bad rows will be written need to specified in the config with `badOutputUrl` config field. Also, Snowflake config version need to be bumped to `1-0-2` in the self describing json.
+
 [warehouses]: https://docs.snowflake.net/manuals/user-guide/warehouses.html
 [stages]: https://docs.snowflake.net/manuals/user-guide/data-load-create-stage.html#external-locations
 [file-formats]: https://docs.snowflake.net/manuals/user-guide/data-load-create-file-format.html
 [atomic-def]: https://github.com/snowplow/snowplow-snowflake-loader/blob/master/snowflake-storage/sql/atomic-def.sql
-[config-schema]: https://raw.githubusercontent.com/snowplow/iglu-central/master/schemas/com.snowplowanalytics.snowplow.storage/snowflake_config/jsonschema/1-0-1
+[config-schema]: https://raw.githubusercontent.com/snowplow/iglu-central/master/schemas/com.snowplowanalytics.snowplow.storage/snowflake_config/jsonschema/1-0-2
 [aws-sts]: http://docs.aws.amazon.com/STS/latest/APIReference/Welcome.html
 [copy-into]: https://docs.snowflake.net/manuals/sql-reference/sql/copy-into-table.html
 [bucket-settings]: https://docs.snowflake.net/manuals/user-guide/data-load-s3-config.html

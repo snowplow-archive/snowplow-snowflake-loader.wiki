@@ -25,7 +25,7 @@ The Transformer:
 
 * Reads Snowplow enriched events from S3
 * Uses the JSON transformer from the Snowplow Scala Analytics SDK to convert those enriched events into JSONs
-* Writes those enriched event JSONs back to S3 as newline-delimited gzipped files. This step uses a custom staging committer which accelerates writing to S3 from Spark by writing task outputs to a temporary directory on the local FS rather than S3.
+* Writes those enriched event JSONs back to S3. This step uses a custom staging committer which accelerates writing to S3 from Spark by writing task outputs to a temporary directory on the local FS rather than S3.
 * Keeps track of which folders it has processed using the Snowplow Scala Analytics SDK's DynamoDB manifest functionality
 
 ### Snowplow Snowflake Loader
