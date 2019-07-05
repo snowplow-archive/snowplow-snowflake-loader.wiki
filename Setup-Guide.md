@@ -33,7 +33,7 @@ Self-describing configuration JSON can contain following properties:
 * `account` - Snowflake account name. Must be obtained from Snowflake
 * `username` -  Snowflake username. Must be obtained from Snowflake
 * `password` - Explained below
-* `maxError` - Optional Snowflake setting - a table copy statement will skip an input file when the number of errors in it exceeds the specified number.
+* `maxError` - Optional Snowflake setting - a table copy statement will skip an input file when the number of errors in it exceeds the specified number. This setting is used during intiail loading and thus can filter out only invalid JSONs (which is impossible situation if used with Transformer)
 * `jdbcHost` - An optional host for the JDBC driver that has priority over automatically derived hosts.
 * `purpose` - Always `ENRICHED_EVENTS`
 
